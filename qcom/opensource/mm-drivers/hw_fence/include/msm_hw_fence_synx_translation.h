@@ -8,9 +8,12 @@
 
 #include <synx_api.h>
 
+#ifndef SYNX_HW_FENCE_CLIENT_START
 #define SYNX_HW_FENCE_CLIENT_START 1024
 #define SYNX_HW_FENCE_CLIENT_END 4096
 #define SYNX_MAX_SIGNAL_PER_CLIENT 64
+#define __HW_FENCE_DEFINE_SYNX_CLIENT_IDS
+#endif
 
 extern bool hw_fence_driver_enable;
 
@@ -39,6 +42,7 @@ extern bool hw_fence_driver_enable;
  * @SYNX_CLIENT_HW_FENCE_IFE14_CTX0 : HW Fence IFE14 Client 0
  * @SYNX_CLIENT_HW_FENCE_IFE15_CTX0 : HW Fence IFE15 Client 0
  */
+#ifdef __HW_FENCE_DEFINE_SYNX_CLIENT_IDS
 enum synx_hwfence_client_id {
 	SYNX_CLIENT_HW_FENCE_GFX_CTX0 = SYNX_HW_FENCE_CLIENT_START,
 	SYNX_CLIENT_HW_FENCE_IPE_CTX0 = SYNX_CLIENT_HW_FENCE_GFX_CTX0 + SYNX_MAX_SIGNAL_PER_CLIENT,
@@ -80,6 +84,7 @@ enum synx_hwfence_client_id {
 		SYNX_MAX_SIGNAL_PER_CLIENT,
 	SYNX_CLIENT_HW_FENCE_MAX = SYNX_HW_FENCE_CLIENT_END,
 };
+#endif
 
 #if IS_ENABLED(CONFIG_QTI_HW_FENCE)
 /**
