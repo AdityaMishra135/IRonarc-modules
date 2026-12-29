@@ -1,0 +1,148 @@
+name: Build IRonarc vendor_dlkm
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "Companion kernel GitHub repository (owner/repo)"
+        required: false
+        default: "AdityaMishra135/IRonarc"
+        type: string
+      kernel_branch:
+        description: "Companion kernel branch"
+        required: false
+        default: "main"
+        type: string
+      fs_type:
+        description: "vendor_dlkm filesystem format"
+        required: true
+        default: "erofs"
+        type: choice
+        options:
+          - erofs
+          - ext4
+      modules_set:
+        description: "Which module groups to build"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - qcom
+          - xiaomi
+      include_intree_modules:
+        description: "Include parrot-perf in-tree kernel modules in vendor_dlkm"
+        required: false
+        default: true
+        type: boolean
+      strip_modules:
+        description: "Strip debug symbols from .ko files with llvm-strip"
+        required: false
+        default: true
+        type: boolean
+      strict:
+        description: "Abort immediately on the first module failure"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CLANG_VERSION: r510928
+  CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-15.0.0_r1/clang-r510928.tar.gz
+  KBUILD_BUILD_USER: IRONHIDE
+  KBUILD_BUILD_HOST: IRonarc
+  LOCALVERSION: ""
+
+jobs:
+  build-vendor-dlkm:
+    name: Build vendor_dlkm (${{ inputs.modules_set || 'all' }}, ${{ inputs.fs_type || 'erofs' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Maximize runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Checkout IRonarc-modules
+        uses: actions/checkout@v4
+        with:
+          path: modules
+          fetch-depth: 1
+
+      - name: Checkout companion IRonarc kernel
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.kernel_repo || 'AdityaMishra135/IRonarc' }}
+          ref: ${{ inputs.kernel_branch || 'main' }}
+          path: kernel
+          fetch-depth: 1
+
+      - name: Install build & image packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential cpio curl device-tree-compiler \
+            dwarves e2fsprogs erofs-utils flex git kmod libelf-dev \
+            libncurses-dev libssl-dev lz4 python3 rsync unzip zip zlib1g-dev
+
+      - name: Cache AOSP Clang (${{ env.CLANG_VERSION }})
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-linux-x86
+
+      - name: Download AOSP Clang (${{ env.CLANG_VERSION }})
+        if: steps.cache-clang.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "toolchain/clang-${CLANG_VERSION}"
+          curl -sSL "${CLANG_URL}" | tar -xz -C "toolchain/clang-${CLANG_VERSION}"
+
+      - name: Build IRonarc vendor_dlkm modules & image
+        env:
+          KERNEL_DIR: ${{ github.workspace }}/kernel
+          CLANG_DIR: ${{ github.workspace }}/toolchain/clang-${{ env.CLANG_VERSION }}
+          FS_TYPE: ${{ inputs.fs_type || 'erofs' }}
+          MODULES_SET: ${{ inputs.modules_set || 'all' }}
+          INCLUDE_INTREE_MODULES: ${{ inputs.include_intree_modules && '1' || '0' }}
+          STRIP_MODULES: ${{ inputs.strip_modules && '1' || '0' }}
+          STRICT: ${{ inputs.strict && '1' || '0' }}
+        run: |
+          chmod +x modules/build_vendor_dlkm.sh
+          modules/build_vendor_dlkm.sh
+
+      - name: Publish build summary
+        if: always()
+        run: |
+          if [ -f modules/out/dist/build-summary.txt ]; then
+            {
+              echo "### IRonarc vendor_dlkm Build Summary"
+              echo '```'
+              cat modules/out/dist/build-summary.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload vendor_dlkm artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRonarc-vendor_dlkm-${{ inputs.modules_set || 'all' }}-${{ inputs.fs_type || 'erofs' }}
+          path: |
+            modules/out/dist/*
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload per-module build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRonarc-vendor_dlkm-logs
+          path: modules/out/logs/*
+          if-no-files-found: ignore
+          retention-days: 14

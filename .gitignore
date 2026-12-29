@@ -1,0 +1,25 @@
+# Local IRonarc vendor_dlkm build directories
+/out/
+/kernel/
+/toolchain/
+
+# Kbuild generated files
+*.ko
+*.o
+*.o.*
+*.mod
+*.mod.c
+*.mod.o
+*.cmd
+*.d
+*.a
+*.symvers
+*.order
+Module.symvers
+modules.order
+.tmp_versions/
+
+# Packaged artifacts
+*.img
+*.tar.gz
+*.zip
