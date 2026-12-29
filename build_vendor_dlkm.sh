@@ -121,7 +121,7 @@ if [[ "${INCLUDE_INTREE_MODULES}" == "1" ]]; then
     INTREE_TMP="${OUT_DIR}/intree_mod_install"
     rm -rf "${INTREE_TMP}"
     mkdir -p "${INTREE_TMP}"
-    make -C "${KERNEL_DIR}" "${MAKE_COMMON[@]}" INSTALL_MOD_PATH="${INTREE_TMP}" INSTALL_MOD_STRIP=0 modules_install
+    make -C "${KERNEL_DIR}" "${MAKE_COMMON[@]}" INSTALL_MOD_PATH="${INTREE_TMP}" modules_install
     while IFS= read -r -d '' ko; do
         cp -f "${ko}" "${STAGE_DIR}/lib/modules/$(basename "${ko}")"
     done < <(find "${INTREE_TMP}/lib/modules/${KERNEL_RELEASE}" -type f -name '*.ko' -print0)
