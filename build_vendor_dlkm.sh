@@ -130,11 +130,12 @@ if [[ "${INCLUDE_INTREE_MODULES}" == "1" ]]; then
 fi
 
 # 3. Build out-of-tree modules in dependency order
+# Do NOT seed with ${KERNEL_OUT}/Module.symvers: Kbuild reads that automatically,
+# and duplicating it causes modpost "exported twice" errors on every module.
 COMBINED_SYMVERS="${OUT_DIR}/combined_Module.symvers"
 : > "${COMBINED_SYMVERS}"
-if [[ -f "${KERNEL_OUT}/Module.symvers" ]]; then
-    cat "${KERNEL_OUT}/Module.symvers" >> "${COMBINED_SYMVERS}"
-fi
+WLAN_PROFILE="${WLAN_PROFILE:-adrastea}"
+RMNET_CORE_DIR="${MODULES_DIR}/qcom/opensource/datarmnet/core"
 
 declare -a QCOM_MODULES=(
     "qcom/opensource/securemsm-kernel|SSG_MODULE_ROOT=ABS CONFIG_DISABLE_TEST_MODULES=y"
@@ -142,9 +143,9 @@ declare -a QCOM_MODULES=(
     "qcom/opensource/synx-kernel|SYNX_ROOT=ABS"
     "qcom/opensource/spu-kernel|SPU_ROOT=ABS"
     "qcom/opensource/dsp-kernel|DSP_ROOT=ABS"
-    "qcom/opensource/mm-drivers/hw_fence|MSM_HW_FENCE_ROOT=PARENT"
-    "qcom/opensource/mm-drivers/sync_fence|SYNC_FENCE_ROOT=PARENT"
-    "qcom/opensource/mm-drivers/msm_ext_display|MSM_EXT_DISPLAY_ROOT=PARENT"
+    "qcom/opensource/mm-drivers/hw_fence|MSM_HW_FENCE_ROOT=PARENT_SLASH"
+    "qcom/opensource/mm-drivers/sync_fence|SYNC_FENCE_ROOT=PARENT_SLASH"
+    "qcom/opensource/mm-drivers/msm_ext_display|MSM_EXT_DISPLAY_ROOT=PARENT_SLASH"
     "qcom/opensource/graphics-kernel|KGSL_PATH=ABS"
     "qcom/opensource/video-driver|VIDEO_ROOT=ABS"
     "qcom/opensource/display-drivers|DISPLAY_ROOT=ABS CONFIG_ARCH_PARROT=y"
@@ -152,18 +153,18 @@ declare -a QCOM_MODULES=(
     "qcom/opensource/audio-kernel|AUDIO_ROOT=ABS MODNAME=audio_dlkm"
     "qcom/opensource/wlan/platform|WLAN_PLATFORM_ROOT=ABS"
     "qcom/opensource/bt-kernel|BT_ROOT=ABS"
-    "qcom/opensource/wlan/qcacld-3.0|WLAN_ROOT=ABS MODNAME=wlan"
+    "qcom/opensource/wlan/qcacld-3.0|WLAN_ROOT=ABS WLAN_PROFILE=${WLAN_PROFILE} MODNAME=wlan"
     "qcom/opensource/dataipa|"
     "qcom/opensource/data-kernel/drivers/smem-mailbox|SMEM_MAILBOX_ROOT=ABS"
     "qcom/opensource/datarmnet/core|"
-    "qcom/opensource/datarmnet-ext/mem|"
-    "qcom/opensource/datarmnet-ext/aps|"
-    "qcom/opensource/datarmnet-ext/offload|"
-    "qcom/opensource/datarmnet-ext/perf|"
-    "qcom/opensource/datarmnet-ext/perf_tether|"
-    "qcom/opensource/datarmnet-ext/sch|"
-    "qcom/opensource/datarmnet-ext/shs|"
-    "qcom/opensource/datarmnet-ext/wlan|"
+    "qcom/opensource/datarmnet-ext/mem|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/aps|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/offload|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/perf|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/perf_tether|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/sch|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/shs|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR}"
+    "qcom/opensource/datarmnet-ext/wlan|RMNET_CORE_INC_DIR=${RMNET_CORE_DIR} KCFLAGS=-Wno-misleading-indentation"
     "nxp/opensource/driver|NFC_ROOT=ABS"
 )
 
@@ -192,6 +193,7 @@ for entry in "${SELECTED_MODULES[@]}"; do
     extra_spec="${entry#*|}"
     abs_sub="${MODULES_DIR}/${rel_sub}"
     parent_abs="$(dirname "${abs_sub}")"
+    m_rel="${M_BASE_REL}/${rel_sub}"
     safe_name="${rel_sub//\//_}"
     log_file="${LOG_DIR}/${safe_name}.log"
 
@@ -204,18 +206,28 @@ for entry in "${SELECTED_MODULES[@]}"; do
     extra_opts=()
     if [[ -n "${extra_spec}" ]]; then
         for tok in ${extra_spec}; do
+            tok="${tok//=PARENT_SLASH/=${parent_abs}/}"
             tok="${tok//=ABS/=${abs_sub}}"
             tok="${tok//=PARENT/=${parent_abs}}"
             extra_opts+=("${tok}")
         done
     fi
 
+    # securemsm-kernel defaults TRACE_INCLUDE_PATH to ../../../../sm4450-modules/...
+    if [[ "${rel_sub}" == "qcom/opensource/securemsm-kernel" ]]; then
+        extra_opts+=("KCFLAGS=-DSMCINVOKE_TRACE_INCLUDE_PATH=../../${m_rel}/smcinvoke/compat")
+    fi
+
+    symvers_opts=()
+    if [[ -s "${COMBINED_SYMVERS}" ]]; then
+        symvers_opts+=("KBUILD_EXTRA_SYMBOLS=${COMBINED_SYMVERS}")
+    fi
+
     echo "[vendor_dlkm] Building ${rel_sub}..."
-    m_rel="${M_BASE_REL}/${rel_sub}"
     if make -C "${KERNEL_DIR}" "${MAKE_COMMON[@]}" \
         M="${m_rel}" \
         KERNEL_SRC="${KERNEL_DIR}" \
-        KBUILD_EXTRA_SYMBOLS="${COMBINED_SYMVERS}" \
+        "${symvers_opts[@]}" \
         "${extra_opts[@]}" \
         modules >"${log_file}" 2>&1; then
 
@@ -229,12 +241,13 @@ for entry in "${SELECTED_MODULES[@]}"; do
             done < <(find "${search_dir}" -type f -name '*.ko' -print0)
         done
 
-        if [[ -f "${abs_sub}/Module.symvers" ]]; then
-            cat "${abs_sub}/Module.symvers" >> "${COMBINED_SYMVERS}"
-        fi
-        # Also copy Module.symvers if Kbuild wrote it under KERNEL_OUT/m_rel
-        if [[ -f "${KERNEL_OUT}/${m_rel}/Module.symvers" ]]; then
-            cat "${KERNEL_OUT}/${m_rel}/Module.symvers" >> "${COMBINED_SYMVERS}"
+        for sym_file in "${abs_sub}/Module.symvers" "${KERNEL_OUT}/${m_rel}/Module.symvers"; do
+            if [[ -s "${sym_file}" ]]; then
+                cat "${sym_file}" >> "${COMBINED_SYMVERS}"
+            fi
+        done
+        if [[ -s "${COMBINED_SYMVERS}" ]]; then
+            sort -u "${COMBINED_SYMVERS}" -o "${COMBINED_SYMVERS}"
         fi
 
         OOT_KO_COUNT=$((OOT_KO_COUNT + found_kos))
@@ -308,7 +321,7 @@ if command -v depmod >/dev/null 2>&1; then
     done
     # Normalize modules.dep entries to Android's flat /vendor_dlkm/lib/modules/ layout
     if [[ -f "${STAGE_DIR}/lib/modules/modules.dep" ]]; then
-        sed -E 's|(^|[[:space:]])([^[:space:]/]+\.ko)|\1/vendor_dlkm/lib/modules/\2|g' \
+        sed -E 's#(^|[[:space:]])([^[:space:]/]+\.ko)#\1/vendor_dlkm/lib/modules/\2#g' \
             "${STAGE_DIR}/lib/modules/modules.dep" > "${STAGE_DIR}/lib/modules/modules.dep.tmp"
         mv "${STAGE_DIR}/lib/modules/modules.dep.tmp" "${STAGE_DIR}/lib/modules/modules.dep"
     fi
