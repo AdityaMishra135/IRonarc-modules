@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-label="IRonarc Modules by IRONHIDE">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f17"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0a1628"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="84%" cy="50%" r="34%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.25"/>
+      <stop offset="55%" stop-color="#0284c7" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0b0f17" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="0.7" opacity="0.5"/>
+    </pattern>
+  </defs>
+
+  <rect width="960" height="220" rx="16" fill="url(#bg)"/>
+  <rect width="960" height="220" rx="16" fill="url(#grid)"/>
+  <rect width="960" height="220" rx="16" fill="url(#glow)"/>
+  <rect x="1" y="1" width="958" height="218" rx="15" fill="none" stroke="#1f2937" stroke-width="2"/>
+  <rect x="0" y="0" width="960" height="4" rx="2" fill="url(#accent)"/>
+
+  <!-- Module nodes motif -->
+  <g transform="translate(795,110)" stroke="url(#accent)" stroke-width="2" fill="#0f172a">
+    <rect x="-56" y="-44" width="44" height="34" rx="6" opacity="0.9"/>
+    <rect x="12" y="-44" width="44" height="34" rx="6" opacity="0.9"/>
+    <rect x="-56" y="10" width="44" height="34" rx="6" opacity="0.9"/>
+    <rect x="12" y="10" width="44" height="34" rx="6" opacity="0.9"/>
+    <line x1="-12" y1="-27" x2="12" y2="-27" stroke="#67e8f9"/>
+    <line x1="-12" y1="27" x2="12" y2="27" stroke="#67e8f9"/>
+    <line x1="-34" y1="-10" x2="-34" y2="10" stroke="#67e8f9"/>
+    <line x1="34" y1="-10" x2="34" y2="10" stroke="#67e8f9"/>
+    <circle cx="0" cy="0" r="8" fill="#22d3ee" stroke="#e0f2fe" stroke-width="1.5"/>
+  </g>
+
+  <!-- Title & metadata -->
+  <g transform="translate(56, 76)">
+    <text x="0" y="0" font-family="'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="3.5" fill="#38bdf8">OUT-OF-TREE DRIVERS · KLEAF / BAZEL</text>
+    <text x="0" y="54" font-family="'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="52" font-weight="800" letter-spacing="1" fill="#f8fafc">IRonarc Modules</text>
+    <rect x="2" y="68" width="250" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="0" y="98" font-family="'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace" font-size="14" fill="#94a3b8">SM4450 Companion  ·  by <tspan fill="#e2e8f0" font-weight="700">IRONHIDE</tspan>  ·  Base Credit: <tspan fill="#67e8f9" font-weight="600">Venkat3620</tspan></text>
+  </g>
+</svg>
