@@ -174,7 +174,7 @@ declare -a XIAOMI_MODULES=(
 
 declare -a SELECTED_MODULES=()
 case "${MODULES_SET}" in
-    all)    SELECTED_MODULES=("${QCOM_MODULES[@]}" "${XIAOMI_MODULES[@]}") ;;
+    all)    SELECTED_MODULES=("${XIAOMI_MODULES[@]}" "${QCOM_MODULES[@]}") ;;
     qcom)   SELECTED_MODULES=("${QCOM_MODULES[@]}") ;;
     xiaomi) SELECTED_MODULES=("${XIAOMI_MODULES[@]}") ;;
     *)
